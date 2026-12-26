@@ -15,7 +15,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-34' 'platforms;android-35' 'build-tools;34.0.0'
+        run: |
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-34' 'platforms;android-35' 'build-tools;34.0.0'
       - name: Set a monotonically increasing CI version
         run: |
           python - <<'PYVER'
@@ -57,8 +59,6 @@ jobs:
         with:
           name: meshenger-intermediate
           path: input
-      - name: Install signing tools
-        run: sdkmanager 'build-tools;34.0.0'
       - name: Sign only with verified matching original signing keys
         id: sign
         env:
@@ -84,6 +84,9 @@ jobs:
           keys=$(mktemp -d)
           trap 'rm -rf "$keys"' EXIT
           tools="$ANDROID_HOME/build-tools/34.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;34.0.0'
+          fi
           mkdir -p signed
           for flavor in google fdroid; do
             if [[ "$flavor" == google ]]; then prefix=GOOGLE; package=app.meshenger; else prefix=FDROID; package=d.d.meshenger; fi
