@@ -2,6 +2,8 @@ name: Build Meshenger Android
 on:
   push:
     branches: [master, ci/auto-build]
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -43,12 +47,14 @@ jobs:
             cp "${apks[0]}" "dist/$flavor.apk"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'pull_request'
         with:
           name: meshenger-intermediate
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 1
   sign:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
     permissions: {}
@@ -108,7 +114,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   release:
-    if: needs.sign.outputs.ready == 'true' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.sign.outputs.ready == 'true' && github.ref == 'refs/heads/master')
     needs: sign
     runs-on: ubuntu-latest
     permissions:
